@@ -54,3 +54,11 @@ defaults:
 After updating templates here, open a small PR in each **private** repo whose `.github/workflows/*` are **not** `uses:` callers of this defaults repo: add the same concurrency + heavy-job `paths-ignore`, and ensure metadata workflows stay lightweight on self-hosted.
 
 Merge with a **merge commit** only when required checks are green (never merge red or unrun).
+
+## 5. Windows self-hosted runner topology and concurrency
+
+Defender-scanned Windows workstations degrade sharply when too many jobs or parallel sub-processes contend on minifilter inspection:
+
+- **Host slot cap:** Run at most **2 runner slots per Windows host** and at most **1 slot per GitHub org** (org-level registrations only; never register repo-level slots).
+- **Per-slot isolation and tuning:** Provision with `LakeHouse-CICD-Runner`'s `setup-runner.ps1` (which calls `tune-runner-perf.ps1`) so each slot receives isolated `TEMP`, `TMP`, and `npm_config_cache` inside `_work`, plus Defender-safe `CI_PARALLEL_CONCURRENCY` (`min(8, max(4, floor(cores / 3)))`, capped at 8) and `GATE_SERIAL_WIDTH=2`.
+- **Honor runner concurrency in workflows:** Never hardcode `CI_PARALLEL_CONCURRENCY` or `GATE_SERIAL_WIDTH` in workflow YAML in a way that overrides the runner's `.env` tuning.
